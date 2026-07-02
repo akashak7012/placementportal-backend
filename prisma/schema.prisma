@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  PR
+  ADMIN
+  DEPARTMENTAL
+}
+
+enum ApplicationStatus {
+  PENDING
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  REJECTED
+  HIRED
+}
+
+model User {
+  id              String        @id @default(uuid())
+  email           String        @unique
+  password        String
+  role            Role
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  studentProfile  Student?
+  notifications   Notification[]
+}
+
+model Student {
+  id              String            @id @default(uuid())
+  userId          String            @unique
+  rollNumber      String            @unique
+  department      String
+  yearOfStudy     Int
+  cgpa            Float             @default(0.0)
+  isEligible      Boolean           @default(true)
+  status          String            @default("UNPLACED")
+  resumeUrl       String?
+  skills          String[]
+  achievements    String[]          // <-- Add this line
+  certifications  String[]          // <-- Add this line
+  internships     String[]          // <-- Add this line
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications    Application[]
+}
+
+model Company {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  description String?
+  website     String?
+  isActive    Boolean     @default(true) // <-- Added for Soft Delete
+  createdAt   DateTime    @default(now())
+  
+  jobs        JobRole[]
+  events      Event[]     // <-- Link to events
+}
+
+model JobRole {
+  id            String        @id @default(uuid())
+  companyId     String
+  title         String
+  description   String
+  requirements  String
+  ctc           Float
+  deadline      DateTime
+  isActive      Boolean       @default(true)
+  createdAt     DateTime @default(now()) 
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applications  Application[]
+}
+
+model Application {
+  id          String            @id @default(uuid())
+  jobId       String
+  studentId   String
+  status      ApplicationStatus @default(PENDING)
+  atsScore    Float?            
+  appliedAt   DateTime          @default(now())
+
+  job         JobRole           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  student     Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  interviews  Interview[]
+
+  @@unique([jobId, studentId]) 
+}
+
+model Interview {
+  id            String      @id @default(uuid())
+  applicationId String
+  roundNumber   Int
+  scheduledAt   DateTime
+  meetLink      String?
+  feedback      String?
+  
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+model Event {
+  id            String   @id @default(uuid())
+  companyId     String?  // Optional: Some seminars or mock tests are college-wide, not company-specific
+  title         String
+  eventType     String   // "PPT", "SEMINAR", "MOCK_TEST"
+  scheduledAt   DateTime
+  venue         String
+  googleFormUrl String?  // <-- Crucial for the frontend "Register" button redirect action
+  createdAt     DateTime @default(now())
+
+  company       Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
